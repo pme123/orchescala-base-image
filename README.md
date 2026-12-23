@@ -1,10 +1,30 @@
 # orchescala-base-image
-Base image for [orchescala](https://github.com/pme123/orchescala) worker apps: Java 21 on Red Hat UBI 9 (`linux/amd64`).
+The base image for the worker apps of [orchescala](https://github.com/pme123/orchescala): Java 21 on Red Hat UBI 9, for `linux/amd64`.
 
-```scala
-dockerBaseImage  := "ghcr.io/pme123/orchescala-base-image:1.0.0",
-dockerEntrypoint := Seq("/opt/sbin/entrypoint.sh", s"${(Docker / defaultLinuxInstallLocation).value}/bin/my-worker")
-```
+It brings what an orchescala worker app needs on OpenShift: a health check on `/docs`, a heap limit that fits the container, trusted company certificates, and a nightly security patch.
+
+## Use it in orchescala
+You set it once, in your company project (`<company>-orchescala`). All generated projects get it from there.
+
+1. The image, in `project/ProjectDef.scala`:
+   ```scala
+   val dockerBaseImage = "ghcr.io/pme123/orchescala-base-image:1.0.0"
+   ```
+2. The entrypoint, in the `SbtConfig` of `CompanyDevConfig.scala`. It adds the certificates, then starts the worker app:
+   ```scala
+   private lazy val companySbtConfig = SbtConfig(
+     // ...
+     dockerRepository = BuildInfo.dockerRepository,
+     dockerBaseImage = BuildInfo.dockerBaseImage,
+     dockerSettings = Seq(
+       """dockerEntrypoint := "/opt/sbin/entrypoint.sh" +: dockerEntrypoint.value"""
+     )
+   )
+   ```
+   Without this step the app starts too, but trusts only public certificates.
+3. Publish the company project, then run `./helper.scala update` in each project.
+
+For a new version of the image, change the line in `ProjectDef.scala`. The default port of orchescala (`workerAppPort`, 5555) is the default of the health check; if your `WorkerConfig` sets another one, set `WORKER_APP_PORT` to the same value.
 
 ## Settings
 | Variable | Default | |
