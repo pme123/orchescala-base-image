@@ -1,0 +1,18 @@
+name: CI
+# builds, tests and scans - pushes nothing
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/trivy
+      - run: ./build.sh build
+      - run: ./build.sh test
+      - run: ./build.sh scan

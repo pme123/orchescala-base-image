@@ -1,0 +1,42 @@
+name: Nightly Patch
+# Scans the released image and releases a patch version, if a finding has a fix (patch.sh).
+# Started by hand it is a dry run, unless `release` is chosen.
+on:
+  schedule:
+    - cron: "47 0 * * *" # UTC
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release the patch (otherwise a dry run)
+        type: boolean
+        default: false
+permissions: {}
+concurrency: release
+jobs:
+  patch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/trivy
+      - name: Login
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - name: Patch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./patch.sh ${{ (github.event_name == 'schedule' || inputs.release) && ' ' || '--dry-run' }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: security-report
+          path: target/
+          retention-days: 90

@@ -1,0 +1,44 @@
+name: Release
+# by hand: releases the newest version of CHANGELOG.md
+on:
+  workflow_dispatch:
+    inputs:
+      first_release:
+        description: The package does not exist in the registry yet
+        type: boolean
+        default: false
+permissions: {}
+concurrency: release # not at the same time as the nightly patch
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # the tag
+      packages: write # the image
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/trivy
+      - name: Login
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - run: ./build.sh build
+      - run: ./build.sh test
+      - run: ./build.sh scan
+      - run: ./build.sh push
+        env:
+          FIRST_RELEASE: ${{ inputs.first_release }}
+      - name: Tag
+        # the tag is already there, if only the push of the image failed in the nightly patch
+        run: |
+          source ./common.sh
+          tag="v$(changelog_version)"
+          git rev-parse -q --verify "refs/tags/$tag" > /dev/null || { git tag "$tag" && git push origin "$tag"; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: target/
