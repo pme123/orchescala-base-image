@@ -17,8 +17,10 @@ jobs:
     permissions:
       contents: write # the tag
       packages: write # the image
+      id-token: write # to sign the image
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - uses: ./.github/actions/trivy
@@ -30,15 +32,23 @@ jobs:
       - run: ./build.sh test
       - run: ./build.sh scan
       - run: ./build.sh push
+        id: push
         env:
           FIRST_RELEASE: ${{ inputs.first_release }}
+      - name: Sign
+        # the proof that this workflow built the image, see "Verify an image" in the README
+        if: ${{ steps.push.outputs.digest }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/pme123/orchescala-base-image
+          subject-digest: ${{ steps.push.outputs.digest }}
       - name: Tag
         # the tag is already there, if only the push of the image failed in the nightly patch
         run: |
           source ./common.sh
           tag="v$(changelog_version)"
           git rev-parse -q --verify "refs/tags/$tag" > /dev/null || { git tag "$tag" && git push origin "$tag"; }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sbom
           path: target/

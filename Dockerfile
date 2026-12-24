@@ -27,6 +27,14 @@ USER root
 # the fixes Red Hat published after the image above
 RUN microdnf update -y --nodocs --setopt=install_weak_deps=0 \
     && microdnf clean all
+# - no program with the rights of its owner (setuid, setgid): the app does not need any
+# - eMudhra is no longer trusted (CVE-2026-91403), Red Hat does not fix it
+RUN find / -xdev -type f -perm /6000 -exec chmod a-s {} + \
+    && for alias in $(keytool -list -cacerts -storepass changeit 2> /dev/null | sed -n 's/^\(emsign[^,]*\),.*/\1/p'); do \
+         keytool -exportcert -rfc -cacerts -storepass changeit -alias "$alias" \
+           -file "/etc/pki/ca-trust/source/blocklist/$alias.pem" || exit 1; \
+       done \
+    && update-ca-trust
 COPY --chmod=755 entrypoint.sh /opt/sbin/entrypoint.sh
 USER 185
 

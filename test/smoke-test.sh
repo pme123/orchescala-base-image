@@ -29,6 +29,18 @@ starts()         { [ "$("$start" printf '%s|' 'a b' c)" = "a b|c|" ]; }
 exit_code()      { "$start" bash -c 'exit 7'; [ $? -eq 7 ]; }
 no_command()     { ! "$start"; }
 
+no_setuid()      { local found; found=$(find / -xdev -type f -perm /6000 2> /dev/null); [ -z "$found" ] || { echo "$found"; return 1; }; }
+
+# what Java and the system trust for TLS: without eMudhra, but with the other public CAs
+no_emudhra() {
+  local java system
+  java=$(keytool -list -v -cacerts -storepass changeit 2> /dev/null)
+  system=$(trust list --filter=ca-anchors --purpose=server-auth)
+  ! grep -iE 'emudhra|emsign' <<< "$java$system" || return 1
+  [ "$(grep -c '^Alias name:' <<< "$java")" -gt 50 ] || { echo "the public CAs of Java are missing"; return 1; }
+  [ "$(grep -c 'label:' <<< "$system")" -gt 50 ] || { echo "the public CAs of the system are missing"; return 1; }
+}
+
 certificate() { # $1: name - prints a new certificate as PEM
   keytool -genkeypair -keystore "$work/$1.p12" -storepass changeit -alias ca -keyalg EC -dname "CN=$1" 2> /dev/null
   keytool -exportcert -rfc -keystore "$work/$1.p12" -storepass changeit -alias ca 2> /dev/null
@@ -73,6 +85,8 @@ check "Java 21"                                      java_21
 check "heap limit 70 %"                              heap_default
 check "heap limit can be overridden by the app"      heap_override
 check "time zone Europe/Zurich"                      time_zone
+check "no setuid or setgid program"                  no_setuid
+check "eMudhra is not trusted"                       no_emudhra
 check "entrypoint passes the arguments on"           starts
 check "entrypoint passes the exit code on"           exit_code
 check "entrypoint refuses to start nothing"          no_command
