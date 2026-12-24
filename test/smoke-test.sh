@@ -60,6 +60,28 @@ trusts() {
 ca_file()     { EXTRA_CA_CERTS="$work/certs/bundle.crt" trusts one two; }
 ca_dir()      { EXTRA_CA_CERTS="$work/certs" trusts one two three; }
 ca_service()  { SERVICE_CA="$work/certs/three.crt" trusts three; }
+ca_der()      { EXTRA_CA_CERTS="$work/one.der" trusts one; }
+# STS_TRUSTSTORE as a deployment sets it: a mounted ConfigMap (links), sub directories with other files, an archive
+sts_mount()   { STS_TRUSTSTORE="$work/mount" trusts one two; }
+sts_nested()  { STS_TRUSTSTORE="$work/nested" trusts one two three; }
+sts_tar()     { STS_TRUSTSTORE="$work/certs.tar" trusts one two three; }
+sts_tgz()     { STS_TRUSTSTORE="$work/certs.tgz" trusts one two three; }
+sts_both()    { STS_TRUSTSTORE="$work/certs/three.crt" EXTRA_CA_CERTS="$work/certs/bundle.crt" trusts one two three; }
+sts_missing() { ! STS_TRUSTSTORE=/nowhere "$start" true; }
+sts_empty()   { mkdir -p "$work/empty"; ! STS_TRUSTSTORE="$work/empty" "$start" true; }
+once()        { STS_TRUSTSTORE="$work/mount" "$start" true 2>&1 | grep -qF "2 extra CA certificate(s) trusted"; }
+
+# the key store of the app: Java gets it with its password - and the password is not in the log
+key_store() {
+  local out
+  printf '%s' 'pa"ss\wo rd' > "$work/password"
+  cat > "$work/P.java" <<< 'class P { public static void main(String[] a) { System.out.println(System.getProperty("javax.net.ssl.keyStore") + "|" + System.getProperty("javax.net.ssl.keyStorePassword").equals(a[0])); } }'
+  out=$(STS_SERVICE_KEYSTORE="$work/one.p12" STS_SERVICE_KEYSTORE_PASSWORD="$work/password" \
+    "$start" java "$work/P.java" 'pa"ss\wo rd' 2>&1)
+  grep -qF "$work/one.p12|true" <<< "$out" && ! grep -qF 'wo rd' <<< "$out" || { echo "$out"; return 1; }
+}
+ram_percent() { STS_MAX_RAM_PERCENTAGE=40 "$start" java -XX:+PrintFlagsFinal -version 2> /dev/null | grep -w MaxRAMPercentage | grep -qw 40.000000; }
+
 ca_missing()  { ! EXTRA_CA_CERTS=/nowhere "$start" true; }
 ca_broken()   { echo nonsense > "$work/broken.crt"; ! EXTRA_CA_CERTS="$work/broken.crt" "$start" true; }
 
@@ -79,6 +101,16 @@ health_check() {
 mkdir "$work/certs"
 { certificate one; certificate two; } > "$work/certs/bundle.crt"
 certificate three > "$work/certs/three.crt"
+keytool -exportcert -keystore "$work/one.p12" -storepass changeit -alias ca > "$work/one.der" 2> /dev/null
+mkdir -p "$work/mount/..2026_12_24" "$work/nested/a/b"
+cp "$work/certs/bundle.crt" "$work/mount/..2026_12_24/"
+ln -s ..2026_12_24 "$work/mount/..data"
+ln -s ..data/bundle.crt "$work/mount/bundle.crt"
+cp "$work/certs/bundle.crt" "$work/nested/a/"
+cp "$work/certs/three.crt" "$work/nested/a/b/"
+echo "no certificate" > "$work/nested/README"
+tar -cf "$work/certs.tar" -C "$work" certs
+tar -czf "$work/certs.tgz" -C "$work" certs
 
 check "no root, group root"                          not_root
 check "Java 21"                                      java_21
@@ -93,6 +125,17 @@ check "entrypoint refuses to start nothing"          no_command
 check "EXTRA_CA_CERTS: a file with two certificates" ca_file
 check "EXTRA_CA_CERTS: a directory"                  ca_dir
 check "service CA of OpenShift"                      ca_service
+check "EXTRA_CA_CERTS: a DER file"                  ca_der
+check "STS_TRUSTSTORE: a mounted ConfigMap"         sts_mount
+check "STS_TRUSTSTORE: sub directories, other files" sts_nested
+check "STS_TRUSTSTORE: a tar archive"               sts_tar
+check "STS_TRUSTSTORE: a tar.gz archive"            sts_tgz
+check "STS_TRUSTSTORE together with EXTRA_CA_CERTS" sts_both
+check "STS_TRUSTSTORE: a wrong path fails"          sts_missing
+check "STS_TRUSTSTORE: an empty directory fails"    sts_empty
+check "a certificate found twice is added once"     once
+check "STS_SERVICE_KEYSTORE: password not in the log" key_store
+check "STS_MAX_RAM_PERCENTAGE"                      ram_percent
 check "EXTRA_CA_CERTS: a wrong path fails"           ca_missing
 check "EXTRA_CA_CERTS: a broken file fails"          ca_broken
 health_check > "$work/health.txt" 2>&1
