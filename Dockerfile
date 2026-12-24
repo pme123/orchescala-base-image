@@ -24,8 +24,9 @@ ENV TZ=Europe/Zurich \
     JDK_JAVA_OPTIONS="-XX:MaxRAMPercentage=70"
 
 USER root
-# the fixes Red Hat published after the image above
+# the fixes Red Hat published after the image above, and gzip for a tar.gz with certificates
 RUN microdnf update -y --nodocs --setopt=install_weak_deps=0 \
+    && microdnf install -y --nodocs --setopt=install_weak_deps=0 gzip \
     && microdnf clean all
 # - no program with the rights of its owner (setuid, setgid): the app does not need any
 # - eMudhra is no longer trusted (CVE-2026-91403), Red Hat does not fix it

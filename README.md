@@ -30,7 +30,10 @@ For a new version of the image, change the line in `ProjectDef.scala`. The defau
 | Variable | Default | |
 |---|---|---|
 | `WORKER_APP_PORT` | `5555` | port of the health check (`GET /docs`) |
-| `EXTRA_CA_CERTS` | | PEM file, or directory with PEM files, that Java trusts in addition |
+| `EXTRA_CA_CERTS` | | certificates Java trusts in addition: a file (PEM or DER), a directory (with its sub directories) or a `tar` / `tar.gz` archive |
+| `STS_TRUSTSTORE` | | the same, for deployments that already set it - both together are possible |
+| `STS_SERVICE_KEYSTORE`, `STS_SERVICE_KEYSTORE_PASSWORD` | | file with the key store of the app (client certificate), and file with its password |
+| `STS_MAX_RAM_PERCENTAGE` | | heap limit in percent, wins over the one in `JDK_JAVA_OPTIONS` |
 | `JDK_JAVA_OPTIONS` | `-XX:MaxRAMPercentage=70` | options for `java`; if you set it, repeat the heap limit |
 | `TZ` | `Europe/Zurich` | time zone |
 
