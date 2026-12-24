@@ -30,12 +30,19 @@ scan() {
 }
 
 push() {
+  local digest
   case "$(registry_state "$VERSION")" in
     released) fail "$IMAGE:$VERSION is already released - add a new version to CHANGELOG.md" ;;
     free)     ;;
     *)        [ "${FIRST_RELEASE:-false}" = true ] || fail "cannot check the registry: $(registry_state "$VERSION")" ;;
   esac
   docker push "$IMAGE:$VERSION"
+  digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$VERSION" \
+    | sed -n "s|^$IMAGE@||p" | head -n 1)
+  [ -n "$digest" ] || fail "no digest for the pushed $IMAGE:$VERSION"
+  echo "Pushed $IMAGE:$VERSION@$digest"
+  # the workflow signs exactly this image
+  [ -z "${GITHUB_OUTPUT:-}" ] || echo "digest=$digest" >> "$GITHUB_OUTPUT"
 }
 
 VERSION=$(changelog_version)

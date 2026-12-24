@@ -20,8 +20,10 @@ jobs:
     permissions:
       contents: write
       packages: write
+      id-token: write # to sign the image
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - uses: ./.github/actions/trivy
@@ -30,11 +32,19 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
       - name: Patch
+        id: patch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           ./patch.sh ${{ (github.event_name == 'schedule' || inputs.release) && ' ' || '--dry-run' }}
-      - uses: actions/upload-artifact@v4
+      - name: Sign
+        # the proof that this workflow built the image, see "Verify an image" in the README
+        if: ${{ steps.patch.outputs.digest }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/pme123/orchescala-base-image
+          subject-digest: ${{ steps.patch.outputs.digest }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}
         with:
           name: security-report

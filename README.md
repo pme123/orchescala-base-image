@@ -35,6 +35,7 @@ For a new version of the image, change the line in `ProjectDef.scala`. The defau
 | `TZ` | `Europe/Zurich` | time zone |
 
 - The service CA of OpenShift is trusted automatically.
+- The certificates of eMudhra are not trusted (CVE-2026-91403). If you need one, add it with `EXTRA_CA_CERTS`.
 - With extra certificates, the entrypoint sets `javax.net.ssl.trustStore` to a copy in the temp directory, so `/tmp` must be writable.
 - The image runs as user 185, or as a random user id on OpenShift. After `USER root` in your own image, switch back to `USER 185`.
 
@@ -46,6 +47,13 @@ The image has its own version, independent of orchescala: the newest entry in th
 - **Nightly Patch**: scans the released image. If a CRITICAL or HIGH finding has a fix, it releases the next patch version with the newest Red Hat updates. Red means it needs a hand, mostly a newer Red Hat image.
 
 GitHub stops the schedule of a public repository after 60 days without activity: start it again under *Actions*.
+
+### Verify an image
+From 1.0.1 on, the workflows sign the image ([artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)). This proves that this repository built it:
+```bash
+gh attestation verify oci://ghcr.io/pme123/orchescala-base-image:1.0.1 --repo pme123/orchescala-base-image
+```
+A tag can be moved, a digest cannot. So use `<version>@sha256:<digest>`, where the image has to be exactly the verified one.
 
 ## Build
 Needs Docker with buildx and [Trivy](https://trivy.dev).
