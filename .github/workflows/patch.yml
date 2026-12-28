@@ -1,9 +1,7 @@
-name: Nightly Patch
+name: Patch
 # Scans the released image and releases a patch version, if a finding has a fix (patch.sh).
-# Started by hand it is a dry run, unless `release` is chosen.
+# Started on request only: when a finding concerns the worker apps. A dry run, unless `release` is chosen.
 on:
-  schedule:
-    - cron: "47 0 * * *" # UTC
   workflow_dispatch:
     inputs:
       release:
@@ -36,7 +34,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          ./patch.sh ${{ (github.event_name == 'schedule' || inputs.release) && ' ' || '--dry-run' }}
+          ./patch.sh ${{ inputs.release && ' ' || '--dry-run' }}
       - name: Sign
         # the proof that this workflow built the image, see "Verify an image" in the README
         if: ${{ steps.patch.outputs.digest }}
