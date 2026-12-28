@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
 permissions: {}
-concurrency: release # not at the same time as the nightly patch
+concurrency: release # not at the same time as a patch
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
@@ -43,7 +43,7 @@ jobs:
           subject-name: ghcr.io/pme123/orchescala-base-image
           subject-digest: ${{ steps.push.outputs.digest }}
       - name: Tag
-        # the tag is already there, if only the push of the image failed in the nightly patch
+        # the tag is already there, if only the push of the image failed in the patch
         run: |
           source ./common.sh
           tag="v$(changelog_version)"

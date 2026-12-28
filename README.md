@@ -1,7 +1,7 @@
 # orchescala-base-image
 The base image for the worker apps of [orchescala](https://github.com/pme123/orchescala): Java 21 on Red Hat UBI 9, for `linux/amd64`.
 
-It brings what an orchescala worker app needs on OpenShift: a health check on `/docs`, a heap limit that fits the container, trusted company certificates, and a nightly security patch.
+It brings what an orchescala worker app needs on OpenShift: a health check on `/docs`, a heap limit that fits the container, trusted company certificates, and security patches.
 
 ## Use it in orchescala
 You set it once, in your company project (`<company>-orchescala`). All generated projects get it from there.
@@ -47,9 +47,9 @@ The image has its own version, independent of orchescala: the newest entry in th
 
 - **CI** (pull request, `main`): build, smoke test and scan.
 - **Release** (by hand): the same, then pushes the image and the tag. For the very first release choose `first_release`, then make the package public in its settings on GitHub.
-- **Nightly Patch**: scans the released image. If a CRITICAL or HIGH finding has a fix, it releases the next patch version with the newest Red Hat updates. Red means it needs a hand, mostly a newer Red Hat image.
+- **Patch** (on request, with `release` chosen, otherwise a dry run): scans the released image. If a CRITICAL or HIGH finding has a fix, it releases the next patch version with the newest Red Hat updates. Red means it needs a hand, mostly a newer Red Hat image.
 
-GitHub stops the schedule of a public repository after 60 days without activity: start it again under *Actions*.
+The released images are assessed every night. A patch is only released if a finding concerns the worker apps.
 
 ### Verify an image
 From 1.0.1 on, the workflows sign the image ([artifact attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)). This proves that this repository built it:

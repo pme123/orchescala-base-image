@@ -1,5 +1,5 @@
 #!/bin/bash
-# Security patch of the released image, every night (.github/workflows/nightly.yml):
+# Security patch of the released image, on request (.github/workflows/patch.yml):
 # if a CRITICAL or HIGH finding of the released version has a fix, it releases the next patch version
 # with the newest Red Hat updates. If they do not remove all such findings, it fails and releases nothing.
 #
